@@ -73,7 +73,7 @@ Les textes du questionnaire (questions, confirmations après chaque réponse, ci
 1. **Base de données et comptes.** Aujourd'hui, un compte créé disparaît au rechargement de la page, et Myfit ne voit pas les élèves inscrits depuis un autre appareil. Il faut brancher une base de données avec de vrais comptes (Supabase, comme dans l'app d'origine Nutri Coach).
 2. **Connexion admin.** L'espace `#/coach` est ouvert à quiconque connaît l'adresse.
 3. **Vérification des paiements.** Le site ne vérifie pas auprès de Whop que le paiement a eu lieu : il fait confiance au retour `?paye=1`. Il faut un serveur qui reçoit les webhooks Whop (`payment.succeeded`) et active le compte.
-4. **Liens Whop et prix** dans `src/lib/plans.js`.
+4. **Prix** dans `src/lib/plans.js` : vérifier qu’ils sont les mêmes que sur Whop. Les trois liens Whop sont renseignés.
 5. **Textes à valider par Myfit** : sa citation et la phrase « depuis trois ans » dans `src/funnel/script.js`.
 6. **Mentions légales, confidentialité, contact** : obligatoires pour vendre un abonnement en France.
 7. **Nom de domaine** : l'adresse Vercel contient encore « demo ».

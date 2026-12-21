@@ -19,9 +19,9 @@ export const PLANS = [
 //   https://nutri-coach-demo-chi.vercel.app/#/commencer?paye=1
 // Tant qu'un lien est vide, le parcours crée le compte sans paiement : renseigner les trois liens avant d'ouvrir les inscriptions.
 export const WHOP = {
-  recettes: '',
-  programme: '',
-  coaching: '',
+  recettes: 'https://whop.com/nutri-sport/nutrition-coaching-with-recipes',
+  programme: 'https://whop.com/nutri-sport/programme-a1',
+  coaching: 'https://whop.com/nutri-sport/coaching-b7-5e72',
 }
 
 export const perDay = (m) => Math.round((m / 30) * 100) / 100
