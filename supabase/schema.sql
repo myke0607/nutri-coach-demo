@@ -183,6 +183,14 @@ revoke execute on function claim_invite(text), inscription(jsonb, jsonb, text, t
 grant execute on function claim_invite(text), inscription(jsonb, jsonb, text, text) to authenticated;
 grant execute on function gift_status(text) to anon, authenticated;
 
+-- ========== DROITS ==========
+-- Les projets Supabase récents ne donnent plus de droits par défaut sur les nouvelles tables :
+-- les comptes connectés reçoivent ici l'accès aux tables, que la RLS filtre ensuite ligne par ligne.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on profiles, clients, weights, entries, messages, photos, gifts to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function is_coach(), my_client_id() to anon, authenticated;
+
 -- ========== RLS ==========
 alter table profiles enable row level security;
 alter table clients  enable row level security;
