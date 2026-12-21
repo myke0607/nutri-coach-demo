@@ -19,7 +19,7 @@ function GiftDialog({ onClose }) {
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="gift-t">
       {!res ? (
-        <form onSubmit={(e) => { e.preventDefault(); if (!label.trim()) return setErr('Indique pour qui est cet accès, par exemple « Mes parents ».'); setRes(addGift(label, plan)) }}>
+        <form onSubmit={async (e) => { e.preventDefault(); if (!label.trim()) return setErr('Indique pour qui est cet accès, par exemple « Mes parents ».'); const r = await addGift(label, plan); r.code ? setRes(r.code) : setErr(r.hint) }}>
           <div className="dlg-h"><h2 id="gift-t">J’offre un accès</h2><button type="button" className="icon-btn" aria-label="Fermer" onClick={() => ref.current.close()}><Icon name="x" /></button></div>
           <p className="mu small">La personne répond au questionnaire, entre ce code à la fin et s’inscrit sans payer.</p>
           <label className="fld"><span>Pour qui ?</span><input value={label} onChange={(e) => { setLabel(e.target.value); setErr('') }} placeholder="Mes parents, un ami, un élève…" autoFocus /></label>
@@ -67,8 +67,8 @@ function AddClient({ onClose, onDone }) {
   const ref = useRef()
   useEffect(() => { const d = ref.current; d.showModal(); const h = () => onClose(); d.addEventListener('close', h); return () => d.removeEventListener('close', h) }, [onClose])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const submit = (e) => { e.preventDefault(); if (!f.prenom.trim()) return setErr('Indique au moins le prénom.'); const r = addClient(f); setRes(r); onDone(r.id) }
-  const link = res && `${location.origin}/?code=${res.code}`
+  const submit = async (e) => { e.preventDefault(); if (!f.prenom.trim()) return setErr('Indique au moins le prénom.'); const r = await addClient(f); if (r.hint) return setErr(r.hint); setRes(r); onDone(r.id) }
+  const link = res && `${location.origin}/#/client?code=${res.code}`
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600) } catch { /* presse-papiers indisponible */ } }
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="dlg-t">
@@ -85,7 +85,7 @@ function AddClient({ onClose, onDone }) {
           </div>
           <label className="fld"><span>Activité</span><select value={f.activite} onChange={set('activite')}>{ACT.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
           <div className="fld"><span>Objectif</span><Segmented label="Objectif" value={f.objectif} onChange={(v) => setF({ ...f, objectif: v })} options={OBJ} /></div>
-          {err && <p className="err small" role="alert">{err}</p>}
+          {err && <p className="hint-soft small" role="status"><Icon name="arrow" size={14} />{err}</p>}
           <div className="dlg-f"><button type="button" className="btn ghost" onClick={() => ref.current.close()}>Annuler</button><button className="btn"><Icon name="userPlus" size={18} />Créer et générer le code</button></div>
         </form>
       ) : (
@@ -138,7 +138,7 @@ function Fiche({ c }) {
         <a className="btn" href={`#/coach/eleve/${c.id}`}><Icon name="eye" size={18} />Je vois son espace</a>
       </header>
 
-      {c.invite_code && <div className="banner"><Icon name="key" size={18} /><span>Code d’invitation : <b className="num code-inline">{c.invite_code}</b> · lien <span className="mono">{location.origin}/?code={c.invite_code}</span></span></div>}
+      {c.invite_code && <div className="banner"><Icon name="key" size={18} /><span>Code d’invitation : <b className="num code-inline">{c.invite_code}</b> · lien <span className="mono">{location.origin}/#/client?code={c.invite_code}</span></span></div>}
 
       <div className="kpis">
         <div className="kpi"><small><Icon name="scale" size={16} />Poids actuel</small><b className="num"><Num v={last} d={1} /> <span>kg</span></b></div>
@@ -163,7 +163,7 @@ function Fiche({ c }) {
           <p className="mu small">Un nouveau code déconnecte l’ancien accès. Ton client crée son compte avec le nouveau code.</p>
           {flash && <p className="flash" role="status"><Icon name="check" size={16} />{flash}</p>}
           <div className="acts">
-            <button type="button" className="btn ghost" onClick={() => setFlash('Nouveau code : ' + newCode(c.id))}><Icon name="refresh" size={18} />Nouveau code d’accès</button>
+            <button type="button" className="btn ghost" onClick={async () => { const k = await newCode(c.id); if (k) setFlash('Nouveau code : ' + k) }}><Icon name="refresh" size={18} />Nouveau code d’accès</button>
             <button type="button" className={'btn ' + (conf ? 'danger' : 'ghost')} onClick={() => (conf ? removeClient(c.id) : setConf(true))}><Icon name="trash" size={18} />{conf ? `Confirmer la suppression` : 'Supprimer le client'}</button>
             {conf && <button type="button" className="link small" onClick={() => setConf(false)}>Annuler</button>}
           </div>
@@ -177,8 +177,45 @@ function Loading() {
   return <div className="fiche" aria-busy="true" aria-label="Chargement"><div className="f-head"><Skel h={56} w={56} r={999} /><div className="grow"><Skel h={30} w="40%" /><Skel h={14} w="60%" style={{ marginTop: 10 }} /></div></div><div className="kpis">{[0, 1, 2, 3].map((i) => <div key={i} className="kpi"><Skel h={14} w="60%" /><Skel h={34} w="70%" style={{ marginTop: 12 }} /></div>)}</div><div className="f-grid"><div className="card span2"><Skel h={230} /></div><div className="card"><Skel h={230} /></div></div></div>
 }
 
+/* Connexion de Myfit : e-mail et mot de passe d'un compte qui a le rôle coach */
+export function CoachLogin() {
+  const { signIn, signOut, user, ready } = useStore()
+  const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [hint, setHint] = useState(''), [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!email.trim()) return setHint('Entre ton adresse e-mail, par exemple prenom@gmail.com.')
+    if (!pwd) return setHint('Entre ton mot de passe.')
+    setBusy(true); setHint('')
+    const r = await signIn(email, pwd)
+    setBusy(false); if (r.hint) setHint(r.hint)
+  }
+  return (
+    <main className="auth-page" id="main">
+      <div className="auth card">
+        <a href="#/" aria-label="Accueil"><Logo small /></a>
+        <h1>Espace de Myfit</h1>
+        {!ready ? <><Skel h={44} /><Skel h={44} /></> : user ? <>
+          <p className="mu">Ce compte ({user.email}) n’a pas le rôle coach. Connecte-toi avec le compte de Myfit.</p>
+          <button type="button" className="btn ghost block" onClick={signOut}><Icon name="back" size={18} />Je me déconnecte</button>
+        </> : <form onSubmit={submit} noValidate>
+          <p className="mu small">Tes élèves, leurs fiches, vos messages et tes accès offerts.</p>
+          <label className="fld"><span>Adresse e-mail</span><input type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => { setEmail(e.target.value); setHint('') }} autoFocus /></label>
+          <label className="fld"><span>Mot de passe</span><input type="password" autoComplete="current-password" value={pwd} onChange={(e) => { setPwd(e.target.value); setHint('') }} /></label>
+          <p className="hint-soft small" role="status" aria-live="polite">{hint && <><Icon name="arrow" size={14} />{hint}</>}</p>
+          <button className="btn block" disabled={busy}><Icon name="key" size={18} />J’ouvre mon espace</button>
+        </form>}
+      </div>
+    </main>
+  )
+}
+
 export default function CoachDash() {
-  const { clients, weights, messages } = useStore()
+  const { role, ready } = useStore()
+  return ready && role === 'coach' ? <Dash /> : <CoachLogin />
+}
+
+function Dash() {
+  const { clients, weights, messages, signOut } = useStore()
   const [sel, setSel] = useState(() => location.hash.match(/^#\/coach\/fiche\/(.+)$/)?.[1] || 'c1'), [q, setQ] = useState(''), [add, setAdd] = useState(false), [gift, setGift] = useState(false)
   const boot = useBoot(600)
   useEffect(() => { const h = () => { const m = location.hash.match(/^#\/coach\/fiche\/(.+)$/); if (m) setSel(m[1]) }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h) }, [])
@@ -188,7 +225,7 @@ export default function CoachDash() {
   return (
     <div className="coach">
       <aside className="side">
-        <div className="side-top"><a href="#/" aria-label="Accueil"><Logo small /></a><span className="pill sm">Myfit</span></div>
+        <div className="side-top"><a href="#/" aria-label="Accueil"><Logo small /></a><button type="button" className="btn ghost sm" onClick={signOut}>Je me déconnecte</button></div>
         <button type="button" className="btn block" onClick={() => setAdd(true)}><Icon name="userPlus" size={18} />J’ajoute un client</button>
         <div className="side-h"><span>Mes clients</span><small className="mu">{active} actifs · {clients.length - active} invité{clients.length - active > 1 ? 's' : ''}</small></div>
         <label className="field search sm"><span className="sr">Rechercher un client</span><Icon name="search" size={16} /><input placeholder="Je cherche un client" value={q} onChange={(e) => setQ(e.target.value)} /></label>

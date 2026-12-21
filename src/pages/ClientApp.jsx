@@ -3,7 +3,8 @@ import { Icon } from '../icons'
 import { calc, DAYS, MEALS, ACT, OBJ, nz } from '../lib/nutrition'
 import { FOODS } from '../lib/foods'
 import { useStore, TODAY, iso } from '../store'
-import { planById } from '../lib/plans'
+import { planById, WHOP } from '../lib/plans'
+import { CoachLogin } from './CoachDash'
 import Recettes, { Stack } from './Recipes'
 import { RECIPES, ingredient, ingPhoto } from '../lib/recipes'
 import { Quota, Chart, Chat, Photos, FoodPick, Segmented, Logo, Num, Ring, MacroBars, tot, kcal, fmt, fdate, mealName, Skel, useBoot, initials, FoodImg, photoOf } from '../ui'
@@ -12,8 +13,8 @@ const TABS = [['menu', 'flame', 'Accueil'], ['prog', 'calendar', 'Programme'], [
 
 function Field({ label, children }) { return <label className="fld"><span>{label}</span>{children}</label> }
 
-function Menu({ c, cal, last, entries, go }) {
-  const { updateClient } = useStore()
+function Menu({ c, cal, last, entries, go, coach }) {
+  const { updateClient, signOut } = useStore()
   const upd = (p) => updateClient(c.id, p)
   const today = entries.filter((x) => x.weekday === TODAY)
   return (
@@ -47,6 +48,7 @@ function Menu({ c, cal, last, entries, go }) {
         <Field label="Activité"><select value={c.activite} onChange={(e) => upd({ activite: +e.target.value })}>{ACT.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>
         <div className="fld"><span id="lbl-obj">Objectif</span><Segmented label="Objectif" value={c.objectif} onChange={(v) => upd({ objectif: v })} options={OBJ} /></div>
       </section>
+      {!coach && <button type="button" className="btn ghost block" onClick={signOut}>Je me déconnecte</button>}
     </>
   )
 }
@@ -194,18 +196,69 @@ function Scan({ c }) {
   )
 }
 
+/* Connexion de l'abonné, ou création du compte d'un élève ajouté par Myfit (lien #/client?code=XXXXXX) */
+const inviteCode = () => (location.hash.match(/[?&]code=([A-Za-z0-9]+)/)?.[1] || '').toUpperCase()
+function SignIn() {
+  const { signIn, claimInvite } = useStore()
+  const inv = inviteCode()
+  const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [hint, setHint] = useState(''), [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!email.trim()) return setHint('Entre ton adresse e-mail, par exemple prenom@gmail.com.')
+    if (!email.includes('@')) return setHint('Il manque le @, par exemple prenom@gmail.com.')
+    if (!pwd) return setHint(inv ? 'Choisis un mot de passe pour protéger ton compte.' : 'Entre ton mot de passe.')
+    setBusy(true); setHint('')
+    const r = inv ? await claimInvite(email, pwd, inv) : await signIn(email, pwd)
+    setBusy(false)
+    if (r.hint) return setHint(r.hint)
+    if (inv) history.replaceState(null, '', '#/client')
+  }
+  return (
+    <form className="auth-in" onSubmit={submit} noValidate>
+      <Logo small />
+      <h2>{inv ? 'Myfit t’a ajouté à Nutri-Sport' : 'Je retrouve mon programme'}</h2>
+      <p className="mu small">{inv ? <>Crée ton compte avec ton adresse e-mail et un mot de passe. Ton code : <b className="num">{inv}</b>.</> : 'Connecte-toi avec l’adresse e-mail et le mot de passe choisis à ton inscription.'}</p>
+      <label className="fld"><span>Adresse e-mail</span><input type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => { setEmail(e.target.value); setHint('') }} /></label>
+      <label className="fld"><span>Mot de passe</span><input type="password" autoComplete={inv ? 'new-password' : 'current-password'} value={pwd} onChange={(e) => { setPwd(e.target.value); setHint('') }} /></label>
+      <p className="hint-soft small" role="status" aria-live="polite">{hint && <><Icon name="arrow" size={14} />{hint}</>}</p>
+      <button className="btn block" disabled={busy}>{inv ? 'Je crée mon compte' : 'Je me connecte'}</button>
+      {!inv && <a className="btn ghost block" href="#/commencer">Je crée mon programme</a>}
+    </form>
+  )
+}
+
+/* Formule choisie mais paiement Whop pas encore revenu */
+function Unpaid({ c }) {
+  const { signOut } = useStore()
+  return (
+    <div className="auth-in">
+      <Logo small />
+      <h2>Bonjour <span className="fn">{c.prenom}</span></h2>
+      <p className="mu">Ton compte est créé. Il reste le paiement de ta formule {planById(c.plan)?.n} pour ouvrir ton programme.</p>
+      <a className="btn block" href={WHOP[c.plan]}><Icon name="lock" size={18} />Je finalise mon paiement</a>
+      <button type="button" className="btn ghost block" onClick={signOut}>Je me déconnecte</button>
+    </div>
+  )
+}
+
+const Shell = ({ children }) => <div className="phone-page"><div className="phone"><div className="app"><main className="app-main" id="main"><div className="empty">{children}</div></main></div></div></div>
+
 function Loading() {
   return <div className="skel-wrap" aria-busy="true" aria-label="Chargement"><Skel h={14} w="40%" /><Skel h={34} w="60%" style={{ margin: '8px 0 18px' }} /><div className="card"><div className="quota-body"><Skel h={140} w={140} r={999} /><div className="grow">{[0, 1, 2].map((i) => <Skel key={i} h={30} style={{ marginBottom: 12 }} />)}</div></div></div><div className="card"><Skel h={20} w="45%" /><Skel h={60} style={{ marginTop: 14 }} /></div></div>
 }
 
 export default function ClientApp({ viewAs }) {
-  const { clients, weights, entries, me } = useStore()
+  const { clients, weights, entries, me, ready, role, user, signOut } = useStore()
   const coach = !!viewAs // Myfit consulte l'espace d'un élève depuis son espace admin
   const [tab, setTab] = useState(() => (location.hash.includes('recettes') ? 'rec' : 'menu'))
   const boot = useBoot(550)
   const c = clients.find((x) => x.id === (viewAs || me))
-  if (!c && coach) return <div className="phone-page"><div className="phone"><div className="app"><div className="app-main"><div className="empty"><p>Cet élève n’existe plus.</p><a className="btn" href="#/coach">Je reviens à mes élèves</a></div></div></div></div></div>
-  if (!c) return <div className="phone-page"><div className="phone"><div className="app"><div className="app-main"><div className="empty"><Logo small /><p>Ton programme se crée en deux minutes : quelques questions, et ta première journée de repas est prête.</p><a className="btn" href="#/commencer">Je crée mon programme</a></div></div></div></div></div>
+  if (!ready) return <div className="phone-page"><div className="phone"><div className="app"><main className="app-main" id="main"><Loading /></main></div></div></div>
+  if (coach && role !== 'coach') return <CoachLogin />
+  if (!c && coach) return <Shell><p>Cet élève n’existe plus.</p><a className="btn" href="#/coach">Je reviens à mes élèves</a></Shell>
+  if (!c && user && !inviteCode()) return <Shell><Logo small /><p>Ce compte ({user.email}) n’a pas encore de programme. Il se crée en deux minutes avec le questionnaire.</p><a className="btn" href="#/commencer">Je crée mon programme</a><button type="button" className="btn ghost" onClick={signOut}>Je me déconnecte</button></Shell>
+  if (!c) return <Shell><SignIn /></Shell>
+  if (!coach && c.plan && WHOP[c.plan] && !c.gift && !c.paye_le) return <Shell><Unpaid c={c} /></Shell>
   const w = weights[c.id] || [], e = entries[c.id] || []
   const last = w.length ? +w[w.length - 1].kg : c.poids, cal = calc(c, last)
   const go = (t) => { setTab(t); document.querySelector('.app-main')?.scrollTo({ top: 0 }) }
@@ -229,7 +282,7 @@ export default function ClientApp({ viewAs }) {
           {coach && <div className="view-bar" role="status"><Icon name="eye" size={16} /><span>Vue Myfit · espace de <b>{c.prenom}</b></span><a href={`#/coach/fiche/${c.id}`} className="view-x" aria-label={`Je reviens à la fiche de ${c.prenom}`}><Icon name="x" size={16} /></a></div>}
           <main className="app-main" id="main">
             {boot ? <Loading /> : <div className="fade" key={tab}>
-              {tab === 'menu' && <Menu c={c} cal={cal} last={last} entries={e} go={go} />}
+              {tab === 'menu' && <Menu c={c} cal={cal} last={last} entries={e} go={go} coach={coach} />}
               {tab === 'prog' && <Programme c={c} cal={cal} entries={e} go={go} />}
               {tab === 'rec' && <Recettes c={c} />}
               {tab === 'suivi' && <Suivi c={c} w={w} cal={cal} />}
