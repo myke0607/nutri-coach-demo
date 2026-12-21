@@ -8,8 +8,8 @@ Myfit et Max modifient ce dépôt chacun avec son Claude. Toujours `git pull` av
 
 ## Technique
 
-- Vite + React 18, sans dépendance ajoutée. Routage par hash dans `src/App.jsx` : `#/`, `#/commencer`, `#/client`, `#/coach`, `#/coach/eleve/<id>`, `#/credits`.
-- État partagé en mémoire : `src/store.jsx` (contexte React). L'app élève et l'espace coach lisent le même état. Pas de backend : tout disparaît au rechargement.
+- Vite + React 18. Routage par hash dans `src/App.jsx` : `#/`, `#/commencer`, `#/client`, `#/coach`, `#/coach/eleve/<id>`, `#/credits`.
+- Données : Supabase, via `src/store.jsx` (contexte React, même API pour l'app élève et l'espace coach). Schéma, fonctions et RLS : `supabase/schema.sql`. Variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans `.env.local` (jamais commité) et dans Vercel. Seule dépendance ajoutée : `@supabase/supabase-js`.
 - Calculs nutrition : `src/lib/nutrition.js` (Mifflin-St Jeor ; déficit ×0,8, surplus ×1,12 ; protéines 2 g/kg, lipides 0,9 g/kg). Aliments : `src/lib/foods.js`. 669 recettes : `src/lib/recipes.js`.
 - Questionnaire : `src/pages/Funnel.jsx` ; textes dans `src/funnel/script.js` ; types de saisie (réglette, carrousel, curseur, cartes à glisser, journée type, photos) dans `src/funnel/inputs.jsx` ; icônes dessinées à la main dans `src/funnel/icons.jsx` ; sons Web Audio dans `src/funnel/sfx.js` ; voix dans `src/funnel/voice.js`.
 - Formules, prix et liens Whop : `src/lib/plans.js`.

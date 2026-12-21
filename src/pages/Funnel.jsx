@@ -279,19 +279,28 @@ function Proof({ a }) {
 /* ---------- Formules ---------- */
 /* Code d'accès offert par Myfit : inscription sans paiement */
 const giftCode = () => (location.hash.match(/[?&]code=([A-Za-z0-9]+)/)?.[1] || '').toUpperCase()
-function giftHint(v, gifts) {
+// Le code est vérifié dans la base : il marche depuis n'importe quel appareil
+function useGift(v) {
+  const { giftStatus } = useStore()
   const c = v.replace(/\s/g, '').toUpperCase()
+  const [res, setRes] = useState({ c: '', st: null })
+  useEffect(() => {
+    if (c.length !== 6) return
+    let live = true
+    giftStatus(c).then((st) => live && setRes({ c, st: st || 'none' }))
+    return () => { live = false }
+  }, [c])
   if (!c) return { hint: '' }
   if (c.length < 6) return { hint: `Le code fait 6 caractères : il en manque ${6 - c.length}.` }
-  const g = gifts.find((x) => x.code === c)
-  if (!g) return { hint: 'Ce code ne correspond à aucun accès offert. Vérifie-le dans le message de Myfit.' }
-  if (g.used_by) return { hint: 'Ce code a déjà servi pour une inscription. Demande un nouveau code à Myfit.' }
-  return { g }
+  if (c.length > 6) return { hint: 'Le code fait 6 caractères : retire ceux en trop.' }
+  if (res.c !== c) return { hint: 'Je vérifie ce code…' }
+  if (res.st === 'none') return { hint: 'Ce code ne correspond à aucun accès offert. Vérifie-le dans le message de Myfit.' }
+  if (res.st.used) return { hint: 'Ce code a déjà servi pour une inscription. Demande un nouveau code à Myfit.' }
+  return { g: { code: c, plan: res.st.plan } }
 }
 function GiftBox({ onGift }) {
-  const { gifts } = useStore()
   const [open, setOpen] = useState(() => !!giftCode()), [v, setV] = useState(giftCode)
-  const { g, hint } = giftHint(v, gifts)
+  const { g, hint } = useGift(v)
   if (!open) return <button type="button" className="gift-open glass" onClick={() => { sfx.toggle(); setOpen(true) }}><Icon name="key" size={18} /><span>J’ai un code d’accès offert par Myfit</span><Icon name="arrow" size={16} /></button>
   return (
     <form className={'gift-box glass' + (g ? ' ok' : '')} onSubmit={(e) => { e.preventDefault(); if (g) onGift(g) }}>
@@ -331,7 +340,7 @@ function Pricing({ a, onPick, onGift }) {
   )
 }
 
-function Pay({ a, plan, setPlan, email, gift, onDone }) {
+function Pay({ a, plan, setPlan, email, setEmail, pwd, setPwd, gift, onDone, help }) {
   const p = planById(plan), whop = !gift && WHOP[plan]
   return (
     <form id="f-pay" className="f-pay" onSubmit={(e) => { e.preventDefault(); onDone() }}>
@@ -341,7 +350,11 @@ function Pay({ a, plan, setPlan, email, gift, onDone }) {
         {gift ? <div className="r"><b className="num">0 € <small>offert par Myfit</small></b><small className="mu"><s>{eur(p.m)} par mois</s></small></div> : <div className="r"><b className="num">{fmt(perDay(p.m), 2)} € <small>par jour</small></b><small className="mu">{eur(p.m)} par mois</small></div>}
       </div>
       {!gift && <div className="pay-switch glass" role="radiogroup" aria-label="Formule">{PLANS.map((x) => <button key={x.id} type="button" role="radio" aria-checked={plan === x.id} className={plan === x.id ? 'on' : ''} onClick={() => { sfx.toggle(); setPlan(x.id) }}>{x.n}</button>)}</div>}
-      <p className="pay-acc glass"><Icon name="check" size={16} />Compte créé : <b>{email}</b></p>
+      {help ? <div className="login glass">
+        <p className="lg-hint" role="status"><Icon name="arrow" size={16} />{help}</p>
+        <label className="lg-f"><span>Adresse e-mail</span><input type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="lg-f"><span>Mot de passe</span><input type="password" autoComplete="current-password" value={pwd} onChange={(e) => setPwd(e.target.value)} /></label>
+      </div> : <p className="pay-acc glass"><Icon name="check" size={16} />Ton compte : <b>{email}</b></p>}
       <ul className="pay-list">
         <li><Icon name="check" size={16} />Ta première journée est déjà prête.</li>
         {gift ? <li><Icon name="check" size={16} />Aucun paiement, aucune carte bancaire : ton accès est offert par Myfit.</li> : <><li><Icon name="check" size={16} />Tu changes de formule quand tu veux.</li>
@@ -370,14 +383,14 @@ function LiveChip({ a, cal }) {
 const START = { prenom: '', objectif: '', sexe: '', age: '', taille: 170, poids: 70, cible: null, activite: '', freins: [], temps: '', repas: '', exclus: [], essai: '' }
 
 export default function Funnel() {
-  const { subscribe } = useStore()
+  const { subscribe, markPaid, me, ready: loaded } = useStore()
   const [a, setA] = useState(START)
   const [i, setI] = useState(0), [dir, setDir] = useState(1), [leave, setLeave] = useState(0)
   const [sound, setSound] = useState(true)
   const [talk, setTalk] = useState(false)
   const [plan, setPlan] = useState('programme')
   const [gift, setGift] = useState(null) // code d'accès offert validé : pas de paiement
-  const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [err, setErr] = useState('')
+  const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [help, setHelp] = useState(''), [sending, setSending] = useState(false)
   const busy = useRef(false)
   const [toast, setToast] = useState(null)
   const flow = useMemo(() => flowOf(a), [a.objectif])
@@ -427,34 +440,38 @@ export default function Funnel() {
     addEventListener('keydown', h); return () => removeEventListener('keydown', h)
   }, [step])
 
-  // Paiement Whop : on garde les réponses le temps du paiement, puis Whop renvoie sur #/commencer?paye=1
+  // Paiement Whop : le compte est créé avant le paiement, puis Whop renvoie sur #/commencer?paye=1
+  // Les réponses restent dans ce navigateur le temps du paiement, pour l'écran de bienvenue.
   const KEY = 'ns-funnel-whop'
-  const [paid, setPaid] = useState(false)
+  const back1 = useRef(/[?&]paye=1/.test(location.hash))
   useEffect(() => {
-    if (!/[?&]paye=1/.test(location.hash)) return
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY) || 'null')
-      if (s && Date.now() - s.ts < 6 * 3600e3) { setA(s.a); setPlan(s.plan); setEmail(s.email); setPaid(true) }
-    } catch { /* stockage indisponible */ }
-  }, [])
-  useEffect(() => {
-    if (!paid || !cal) return
-    setPaid(false); complete(); localStorage.removeItem(KEY)
-    history.replaceState(null, '', '#/commencer'); setI(flow.indexOf('done'))
-  }, [paid, cal])
-  const pay = () => {
+    if (!back1.current || !loaded) return
+    back1.current = false
+    history.replaceState(null, '', '#/commencer')
+    if (!me) return
+    let s = null
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.removeItem(KEY) } catch { /* stockage indisponible */ }
+    markPaid().then(() => {
+      if (!s) { location.hash = '#/client'; return }
+      setA(s.a); setPlan(s.plan); setEmail(s.email); setI(flowOf(s.a).indexOf('done'))
+    })
+  }, [loaded, me])
+
+  // Fin du questionnaire : création du compte avec les réponses, puis paiement Whop si la formule en a un
+  const pay = async () => {
+    if (sending) return
+    if (help && (!email.trim() || !pwd)) return setHelp('Entre ton adresse e-mail et ton mot de passe.')
+    setSending(true)
+    const entries = day.map((d) => ({ meal: TO_PROG[d.r.m], food: d.r.n, grams: 100 * d.por, p: d.r.p, c: d.r.c, l: d.r.l, rid: d.r.id, por: d.por }))
+    const welcome = (gift?.plan || plan) === 'coaching' ? `Bonjour ${a.prenom.trim()}, ici Myfit. J’ai bien reçu ta fiche : ${fmt(cal.k)} kcal par jour, ${a.repas} repas. Ta journée est prête dans Programme. Écris-moi ici si une recette ne te va pas.` : null
+    const r = await subscribe({ ...profile(a), prenom: a.prenom.trim(), tranche_age: a.age, cible: a.cible, freins: a.freins, temps: a.temps, repas: a.repas, exclus: a.exclus.filter((x) => x !== 'rien'), essai: a.essai, plan, email: email.trim(), password: pwd, gift: gift?.code }, entries, welcome)
+    if (r.hint) { setSending(false); return setHelp(r.hint) }
+    setHelp('')
     const url = !gift && WHOP[plan]
-    if (!url) return finish()
+    if (!url) { setSending(false); return next() }
     try { localStorage.setItem(KEY, JSON.stringify({ a, plan, email: email.trim(), ts: Date.now() })) } catch { /* stockage indisponible */ }
     sfx.success(); location.href = url
   }
-
-  const complete = () => {
-    const entries = day.map((d) => ({ meal: TO_PROG[d.r.m], food: d.r.n, grams: 100 * d.por, p: d.r.p, c: d.r.c, l: d.r.l, rid: d.r.id, por: d.por }))
-    const welcome = plan === 'coaching' ? `Bonjour ${a.prenom}, ici Myfit. J’ai bien reçu ta fiche : ${fmt(cal.k)} kcal par jour, ${a.repas} repas. Ta journée est prête dans Programme. Écris-moi ici si une recette ne te va pas.` : null
-    subscribe({ ...profile(a), prenom: a.prenom.trim(), plan, email: email.trim(), cible: a.cible, gift: gift?.code }, entries, welcome)
-  }
-  const finish = () => { complete(); next() }
 
   const H = (t) => <h1 tabIndex={-1} className="f-q">{nm(t, a.prenom.trim())}</h1>
   const Sub = ({ k }) => (Q[k]?.sub ? <p className="f-sub">{Q[k].sub}</p> : null)
@@ -498,13 +515,13 @@ export default function Funnel() {
       break
     case 'login':
       body = (
-        <form id="f-login" onSubmit={(e) => { e.preventDefault(); const typo = hint.startsWith('Tu voulais'); if (emailOk && pwd && (!typo || shown)) { sfx.success(); affirm('login') } setShown(true) }} noValidate>
+        <form id="f-login" onSubmit={(e) => { e.preventDefault(); const typo = hint.startsWith('Tu voulais'); if (emailOk && pwd.length >= 6 && (!typo || shown)) { sfx.success(); affirm('login') } setShown(true) }} noValidate>
           {H(Q.login.q(a))}<Sub k="login" />
           <div className="login glass">
             <label className="lg-f"><span>Adresse e-mail</span><input type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => email && setShown(true)} placeholder="prenom@exemple.fr" aria-describedby="lg-hint" /></label>
             <label className="lg-f"><span>Mot de passe</span><input type="password" autoComplete="new-password" value={pwd} onChange={(e) => setPwd(e.target.value)} placeholder="Ton mot de passe" aria-describedby="lg-hint" /></label>
           </div>
-          <p id="lg-hint" className="lg-hint" aria-live="polite">{shown && (hint || !pwd) ? <>{hint.startsWith('Tu voulais') ? <button type="button" className="lg-fix" onClick={() => { sfx.toggle(); setEmail(hint.replace(/^Tu voulais peut-être dire | \?$/g, '')) }}>{hint}</button> : <><Icon name="arrow" size={16} />{hint || 'Choisis un mot de passe pour protéger ton compte.'}</>}</> : ''}</p>
+          <p id="lg-hint" className="lg-hint" aria-live="polite">{shown && (hint || pwd.length < 6) ? <>{hint.startsWith('Tu voulais') ? <button type="button" className="lg-fix" onClick={() => { sfx.toggle(); setEmail(hint.replace(/^Tu voulais peut-être dire | \?$/g, '')) }}>{hint}</button> : <><Icon name="arrow" size={16} />{hint || (pwd ? 'Ajoute encore quelques caractères : il en faut au moins 6.' : 'Choisis un mot de passe d’au moins 6 caractères pour protéger ton compte.')}</>}</> : ''}</p>
         </form>
       )
       action = <Btn type="submit" form="f-login">Je crée mon compte</Btn>
@@ -531,7 +548,7 @@ export default function Funnel() {
     case 'result': body = <Result a={a} cal={cal} day={day} />; action = <Btn>Je débloque mon programme</Btn>; break
     case 'proof': body = <Proof a={a} />; action = <Btn>Je construis mon programme</Btn>; break
     case 'pricing': body = <Pricing a={a} onPick={(p) => { sfx.select(); setGift(null); setPlan(p); next() }} onGift={(g) => { sfx.success(); setGift(g); setPlan(g.plan); next() }} />; break
-    case 'pay': body = <Pay a={a} plan={plan} setPlan={setPlan} email={email} gift={gift} onDone={pay} />; action = <Btn type="submit" form="f-pay" icon={!gift && WHOP[plan] ? 'lock' : 'check'}>{gift ? 'J’active mon accès offert' : WHOP[plan] ? `Je paie ma formule ${planById(plan).n}` : `Je démarre ma formule ${planById(plan).n}`}</Btn>; break
+    case 'pay': body = <Pay a={a} plan={plan} setPlan={setPlan} email={email} setEmail={setEmail} pwd={pwd} setPwd={setPwd} gift={gift} onDone={pay} help={help} />; action = <Btn type="submit" form="f-pay" ok={!sending} icon={!gift && WHOP[plan] ? 'lock' : 'check'}>{gift ? 'J’active mon accès offert' : WHOP[plan] ? `Je paie ma formule ${planById(plan).n}` : `Je démarre ma formule ${planById(plan).n}`}</Btn>; break
     case 'done':
       body = (
         <div className="f-done">

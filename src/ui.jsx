@@ -186,14 +186,14 @@ export function Chat({ cid, me, other }) {
   const m = messages[cid] || []
   const [t, setT] = useState(''), [rec, setRec] = useState(null), [err, setErr] = useState(''), list = useRef()
   useEffect(() => { const l = list.current; if (l) l.scrollTop = l.scrollHeight }, [m.length, cid])
-  const submit = (e) => { e.preventDefault(); if (t.trim()) { send(cid, me, { body: t.trim() }); setT('') } }
+  const submit = (e) => { e.preventDefault(); if (t.trim()) { const body = t.trim(); setT(''); send(cid, me, { body }).then((x) => { if (x?.hint) { setErr(x.hint); setT(body) } }) } }
   async function mic() {
     setErr('')
     if (rec) return rec.r.stop()
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: true }), r = new MediaRecorder(st), ch = [], t0 = Date.now()
       r.ondataavailable = (e) => ch.push(e.data)
-      r.onstop = () => { st.getTracks().forEach((x) => x.stop()); setRec(null); send(cid, me, { audio: URL.createObjectURL(new Blob(ch, { type: r.mimeType })), dur: (Date.now() - t0) / 1000 }) }
+      r.onstop = () => { st.getTracks().forEach((x) => x.stop()); setRec(null); send(cid, me, { blob: new Blob(ch, { type: r.mimeType }), dur: (Date.now() - t0) / 1000 }).then((x) => x?.hint && setErr(x.hint)) }
       r.start(); setRec({ r, t0 })
     } catch { setErr('Micro indisponible : autorise-le dans ton navigateur.') }
   }
@@ -235,7 +235,7 @@ export function Photos({ cid, edit }) {
           <div className="ph" style={ph[k] ? { backgroundImage: `url(${ph[k]})` } : undefined}>{!ph[k] && <><Icon name="image" size={26} /><span>Aucune photo</span></>}</div>
           <figcaption>{n}</figcaption>
           {edit && <div className="ph-act">
-            <label className="btn ghost sm file"><Icon name="camera" size={16} />{ph[k] ? 'Je change' : 'J’ajoute'}<input type="file" accept="image/*" className="sr" onChange={(e) => e.target.files[0] && setPhoto(cid, k, URL.createObjectURL(e.target.files[0]))} /></label>
+            <label className="btn ghost sm file"><Icon name="camera" size={16} />{ph[k] ? 'Je change' : 'J’ajoute'}<input type="file" accept="image/*" className="sr" onChange={(e) => e.target.files[0] && setPhoto(cid, k, e.target.files[0])} /></label>
             {ph[k] && <button type="button" className="icon-btn sm" aria-label={'Supprimer la photo ' + n.toLowerCase()} onClick={() => setPhoto(cid, k, null)}><Icon name="trash" size={16} /></button>}
           </div>}
         </figure>

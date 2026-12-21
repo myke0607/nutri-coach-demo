@@ -268,6 +268,16 @@ figcaption { font: 700 15px var(--fd); text-transform: uppercase; letter-spacing
 .tabbar button.on::before { content: ''; position: absolute; top: -6px; width: 22px; height: 3px; border-radius: 0 0 3px 3px; background: var(--red); }
 .skel-wrap { padding-top: 6px; }
 
+/* ================= Connexion (espace de Myfit, app) ================= */
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); }
+.auth { width: 100%; max-width: 400px; display: grid; gap: 14px; padding: 28px 24px; }
+.auth h1 { font-size: 40px; line-height: 1; }
+.auth form { display: grid; gap: 12px; }
+.auth .hint-soft { min-height: 20px; margin: 0; }
+.auth-in { display: grid; gap: 12px; text-align: left; width: 100%; color: var(--ink); }
+.auth-in h2 { font-size: 30px; line-height: 1.05; }
+.auth-in .hint-soft { min-height: 20px; margin: 0; }
+
 /* ================= Espace coach ================= */
 .coach { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 20px 16px; border-right: 1px solid var(--line); background: var(--surface); }
