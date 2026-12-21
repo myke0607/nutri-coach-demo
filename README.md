@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Mettre en ligne : chaque push sur la branche `main` est déployé par Vercel.
+Site en ligne : https://nutri-coach-demo-chi.vercel.app (compte Vercel de Myfit). Chaque push sur la branche `main` est déployé par Vercel.
 
 ## Travailler à deux
 
@@ -45,7 +45,7 @@ Fichier `src/lib/plans.js` :
 Dans chaque lien Whop, régler « Redirect after checkout » sur :
 
 ```
-https://<adresse-du-site>/#/commencer?paye=1
+https://nutri-coach-demo-chi.vercel.app/#/commencer?paye=1
 ```
 
 Au retour de Whop, le compte est créé et l'app s'ouvre. Tant qu'un lien est vide, l'inscription à cette formule se termine sans paiement.

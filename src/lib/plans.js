@@ -16,7 +16,7 @@ export const PLANS = [
 ]
 // Liens de paiement Whop, un par formule (Whop > Checkout links > lien d'abonnement mensuel).
 // Dans chaque lien Whop, régler « Redirect after checkout » sur :
-//   https://nutri-coach-demo.vercel.app/#/commencer?paye=1
+//   https://nutri-coach-demo-chi.vercel.app/#/commencer?paye=1
 // Tant qu'un lien est vide, le parcours crée le compte sans paiement : renseigner les trois liens avant d'ouvrir les inscriptions.
 export const WHOP = {
   recettes: '',
