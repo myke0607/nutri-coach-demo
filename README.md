@@ -66,6 +66,13 @@ La vérification du paiement par webhook Whop reste à faire : voir « À faire 
 
 Dans l'espace de Myfit, le bouton « J'offre un accès gratuit » crée un code de 6 caractères et un lien. La personne s'inscrit avec ce code sans passer par Whop, depuis n'importe quel appareil : les codes sont enregistrés dans Supabase (table `gifts` : code, formule, pour qui, élève qui l'a utilisé). Chaque code sert pour une seule inscription.
 
+### App sur l'écran d'accueil
+
+Le site s'installe comme une app, avec le logo Nutri-Sport (`public/icon-*.png`, `public/apple-touch-icon.png`, `public/manifest.webmanifest`). L'app s'ouvre sur la page d'où elle a été ajoutée : les élèves l'ajoutent depuis `#/client`, Myfit depuis `#/coach`.
+
+- iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ».
+- Android (Chrome) : menu, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+
 ### Voix du questionnaire
 
 Les questions sont lues à voix haute. Sans fichiers audio, c'est la voix du navigateur qui les lit. Pour une voix ElevenLabs :
