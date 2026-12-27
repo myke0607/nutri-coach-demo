@@ -5,6 +5,7 @@ import { FOODS } from '../lib/foods'
 import { useStore, TODAY, iso } from '../store'
 import { planById, WHOP } from '../lib/plans'
 import { CoachLogin } from './CoachDash'
+import { Forgot, Shell } from './Password'
 import Recettes, { Stack } from './Recipes'
 import { RECIPES, ingredient, ingPhoto } from '../lib/recipes'
 import { Quota, Chart, Chat, Photos, FoodPick, Segmented, Logo, Num, Ring, MacroBars, tot, kcal, fmt, fdate, mealName, Skel, useBoot, initials, FoodImg, photoOf } from '../ui'
@@ -201,6 +202,7 @@ const inviteCode = () => (location.hash.match(/[?&]code=([A-Za-z0-9]+)/)?.[1] ||
 function SignIn() {
   const { signIn, claimInvite } = useStore()
   const inv = inviteCode()
+  const [forgot, setForgot] = useState(false)
   const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [hint, setHint] = useState(''), [busy, setBusy] = useState(false)
   const submit = async (e) => {
     e.preventDefault()
@@ -213,6 +215,7 @@ function SignIn() {
     if (r.hint) return setHint(r.hint)
     if (inv) history.replaceState(null, '', '#/client')
   }
+  if (forgot) return <Forgot email={email} onBack={() => setForgot(false)} />
   return (
     <form className="auth-in" onSubmit={submit} noValidate>
       <Logo small />
@@ -222,6 +225,7 @@ function SignIn() {
       <label className="fld"><span>Mot de passe</span><input type="password" autoComplete={inv ? 'new-password' : 'current-password'} value={pwd} onChange={(e) => { setPwd(e.target.value); setHint('') }} /></label>
       <p className="hint-soft small" role="status" aria-live="polite">{hint && <><Icon name="arrow" size={14} />{hint}</>}</p>
       <button className="btn block" disabled={busy}>{inv ? 'Je crée mon compte' : 'Je me connecte'}</button>
+      {!inv && <button type="button" className="link forgot" onClick={() => setForgot(true)}>J’ai oublié mon mot de passe</button>}
       {!inv && <a className="btn ghost block" href="#/commencer">Je crée mon programme</a>}
     </form>
   )
@@ -240,8 +244,6 @@ function Unpaid({ c }) {
     </div>
   )
 }
-
-const Shell = ({ children }) => <div className="phone-page"><div className="phone"><div className="app"><main className="app-main" id="main"><div className="empty">{children}</div></main></div></div></div>
 
 function Loading() {
   return <div className="skel-wrap" aria-busy="true" aria-label="Chargement"><Skel h={14} w="40%" /><Skel h={34} w="60%" style={{ margin: '8px 0 18px' }} /><div className="card"><div className="quota-body"><Skel h={140} w={140} r={999} /><div className="grow">{[0, 1, 2].map((i) => <Skel key={i} h={30} style={{ marginBottom: 12 }} />)}</div></div></div><div className="card"><Skel h={20} w="45%" /><Skel h={60} style={{ marginTop: 14 }} /></div></div>

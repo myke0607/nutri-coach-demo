@@ -5,6 +5,8 @@ import { code } from './lib/nutrition'
 // ---------- Supabase : comptes, élèves, programme, messages, photos, accès offerts ----------
 // Réglages : VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY (clé publique sb_publishable_…), dans Vercel et dans .env.local
 const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Lien « mot de passe oublié » : lu avant que supabase-js ne nettoie l'adresse
+const LINK = /[#&]type=recovery/.test(location.hash) ? 'wait' : /[#&]error_code=/.test(location.hash) ? 'expired' : null
 export const sb = URL_ && KEY ? createClient(URL_, KEY) : null
 
 export const TODAY = (new Date().getDay() + 6) % 7 // 0 = lundi, comme l'original
@@ -33,6 +35,9 @@ export function helpText(error) {
   if (!sb) return 'Le site n’est pas encore relié à sa base de données : ajoute VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY.'
   if (c === 'invalid_credentials' || m.includes('invalid login')) return 'Ce mot de passe ne correspond pas à cette adresse. Vérifie-le, puis réessaie.'
   if (c === 'user_already_exists' || m.includes('already registered')) return 'Cette adresse a déjà un compte : entre son mot de passe.'
+  if (c === 'email_address_not_authorized') return 'L’envoi d’e-mails n’est pas encore ouvert. Écris à Myfit : il peut t’aider à retrouver ton accès.'
+  if (c === 'same_password') return 'C’est déjà ton mot de passe actuel : choisis-en un autre.'
+  if (c === 'session_not_found' || m.includes('session missing')) return 'Ce lien a expiré. Demande un nouveau lien depuis la page de connexion.'
   if (c === 'weak_password' || m.includes('password should be')) return 'Choisis un mot de passe d’au moins 6 caractères.'
   if (c === 'email_address_invalid' || m.includes('email address') && m.includes('invalid')) return 'Vérifie ton adresse e-mail, par exemple prenom@gmail.com.'
   if (c === 'over_request_rate_limit' || c === 'over_email_send_rate_limit' || m.includes('rate limit')) return 'Beaucoup de tentatives d’un coup : attends une minute, puis réessaie.'
@@ -49,6 +54,7 @@ const Ctx = createContext(null)
 export function StoreProvider({ children }) {
   const [s, set] = useState(EMPTY)
   const [auth, setAuth] = useState({ ready: !sb, user: null, role: null })
+  const [recovery, setRecovery] = useState(LINK) // null, wait (lien en lecture), new (nouveau mot de passe) ou expired
   const uid = auth.user?.id
 
   // Chargement complet de ce que le compte connecté a le droit de voir (RLS)
@@ -88,6 +94,13 @@ export function StoreProvider({ children }) {
     return () => data.subscription.unsubscribe()
   }, [load])
 
+  // Le formulaire de nouveau mot de passe ne s'ouvre que si Supabase a accepté le lien
+  useEffect(() => {
+    if (LINK !== 'wait') return
+    if (!sb) { setRecovery('expired'); return }
+    sb.auth.initialize().then(({ error }) => setRecovery(error ? 'expired' : 'new'))
+  }, [])
+
   // Temps réel : messages, pesées, programme et accès offerts arrivent sans recharger la page
   const reloadT = useRef()
   useEffect(() => {
@@ -119,6 +132,19 @@ export function StoreProvider({ children }) {
     }
     return {
       signIn, account,
+      // Mot de passe oublié : lien par e-mail, puis nouveau mot de passe
+      askReset: async (email) => {
+        if (!sb) return { hint: helpText() }
+        const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + '/' })
+        if (!error) return {}
+        const h = helpText(error)
+        return { hint: h.startsWith('L’enregistrement') ? 'L’e-mail n’est pas parti. Réessaie dans un instant.' : h }
+      },
+      newPassword: async (password) => {
+        const { error } = await sb.auth.updateUser({ password })
+        return error ? { hint: helpText(error) } : {}
+      },
+      endRecovery: () => setRecovery(null),
       signOut: async () => { await sb?.auth.signOut(); set(EMPTY); setAuth({ ready: true, user: null, role: null }) },
       updateClient: (cid, p) => { set((st) => ({ ...st, clients: st.clients.map((c) => (c.id === cid ? { ...c, ...p } : c)) })); sb.from('clients').update(p).eq('id', cid).then() },
       addWeight: async (cid, day, kg) => {
@@ -232,6 +258,6 @@ export function StoreProvider({ children }) {
   }, [load])
 
   const me = (uid && s.clients.find((c) => c.user_id === uid)?.id) || null
-  return <Ctx.Provider value={{ ...s, ...actions, me, ready: auth.ready, user: auth.user, role: auth.role }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ ...s, ...actions, me, recovery, ready: auth.ready, user: auth.user, role: auth.role }}>{children}</Ctx.Provider>
 }
 export const useStore = () => useContext(Ctx)

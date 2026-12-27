@@ -4,6 +4,7 @@ import { calc, OBJ, ACT, nz } from '../lib/nutrition'
 import { useStore, TODAY } from '../store'
 import { PLANS, planById } from '../lib/plans'
 import { Quota, Chart, Chat, Photos, Logo, Num, Segmented, fmt, fdate, initials, Skel, useBoot } from '../ui'
+import { Forgot } from './Password'
 
 const objName = (o) => OBJ.find((x) => x[0] === o)?.[1]
 const EMPTY = { prenom: '', nom: '', poids: '', age: '', taille: '', sexe: 'F', activite: '1.55', objectif: 'deficit' }
@@ -180,6 +181,7 @@ function Loading() {
 /* Connexion de Myfit : e-mail et mot de passe d'un compte qui a le rôle coach */
 export function CoachLogin() {
   const { signIn, signOut, user, ready } = useStore()
+  const [forgot, setForgot] = useState(false)
   const [email, setEmail] = useState(''), [pwd, setPwd] = useState(''), [hint, setHint] = useState(''), [busy, setBusy] = useState(false)
   const submit = async (e) => {
     e.preventDefault()
@@ -189,6 +191,7 @@ export function CoachLogin() {
     const r = await signIn(email, pwd)
     setBusy(false); if (r.hint) setHint(r.hint)
   }
+  if (forgot && !user) return <main className="auth-page" id="main"><div className="auth card"><Forgot email={email} onBack={() => setForgot(false)} /></div></main>
   return (
     <main className="auth-page" id="main">
       <div className="auth card">
@@ -203,6 +206,7 @@ export function CoachLogin() {
           <label className="fld"><span>Mot de passe</span><input type="password" autoComplete="current-password" value={pwd} onChange={(e) => { setPwd(e.target.value); setHint('') }} /></label>
           <p className="hint-soft small" role="status" aria-live="polite">{hint && <><Icon name="arrow" size={14} />{hint}</>}</p>
           <button className="btn block" disabled={busy}><Icon name="key" size={18} />J’ouvre mon espace</button>
+          <button type="button" className="link forgot" onClick={() => setForgot(true)}>J’ai oublié mon mot de passe</button>
         </form>}
       </div>
     </main>

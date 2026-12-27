@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { StoreProvider } from './store'
+import { StoreProvider, useStore } from './store'
 import Landing from './pages/Landing'
 import ClientApp from './pages/ClientApp'
 import CoachDash from './pages/CoachDash'
 import Credits from './pages/Credits'
 import Funnel from './pages/Funnel'
+import { Recovery } from './pages/Password'
 
 // Seules les URL en « #/… » changent de vue ; les ancres internes (#tarifs…) gardent la vue courante.
 // #/coach/eleve/<id> : Myfit ouvre l'espace d'un élève depuis son espace admin
 const VIEW = '#/coach/eleve/'
 const route = (prev = 'landing') => { const h = location.hash; if (h && !h.startsWith('#/')) return prev; return h.startsWith('#/commencer') ? 'funnel' : h.startsWith('#/client') ? 'client' : h.startsWith(VIEW) ? 'view' : h.startsWith('#/coach') ? 'coach' : h.startsWith('#/credits') ? 'credits' : 'landing' }
+
+// Le lien « mot de passe oublié » passe avant toutes les pages
+const Pages = ({ children }) => (useStore().recovery ? <Recovery /> : children)
 
 export default function App() {
   const [r, setR] = useState(() => route())
@@ -27,12 +31,14 @@ export default function App() {
   return (
     <StoreProvider>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); const m = document.getElementById('main'); m?.setAttribute('tabindex', '-1'); m?.focus() }}>Aller au contenu</a>
+      <Pages>
       {r === 'landing' && <Landing />}
       {r === 'client' && <ClientApp />}
       {r === 'coach' && <CoachDash />}
       {r === 'view' && <ClientApp key={hash} viewAs={decodeURIComponent(hash.slice(VIEW.length))} />}
       {r === 'credits' && <Credits />}
       {r === 'funnel' && <Funnel />}
+      </Pages>
     </StoreProvider>
   )
 }
