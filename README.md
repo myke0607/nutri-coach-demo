@@ -101,6 +101,11 @@ update profiles set role = 'coach' where email = 'MAIL_DE_MYFIT';
 
 4. **Réglages Auth** (déjà faits) : Authentication > Sign In / Providers > Email : « Confirm email » désactivé. La longueur minimale du mot de passe est de 6 caractères chez Supabase : le questionnaire le dit à l'inscription.
 
+5. **E-mails « mot de passe oublié »** :
+   - Authentication > URL Configuration : « Site URL » = `https://nutri-coach-demo-chi.vercel.app`, et la même adresse suivie de `/**` dans « Redirect URLs ». À changer avec le nom de domaine.
+   - Authentication > Emails > SMTP Settings : brancher un service d'envoi. Sans lui, Supabase n'envoie qu'aux membres de l'équipe du projet, et quelques e-mails par heure.
+   - Authentication > Emails > Templates > Reset Password : traduire l'e-mail en français, en gardant `{{ .ConfirmationURL }}` comme adresse du lien.
+
 Myfit ouvre ensuite son espace sur `#/coach` avec cet e-mail et ce mot de passe.
 
 ## À faire avant d'ouvrir au public
@@ -110,4 +115,4 @@ Myfit ouvre ensuite son espace sur `#/coach` avec cet e-mail et ce mot de passe.
 3. **Textes à valider par Myfit** : sa citation et la phrase « depuis trois ans » dans `src/funnel/script.js`.
 4. **Mentions légales, confidentialité, contact** : obligatoires pour vendre un abonnement en France.
 5. **Nom de domaine** : l'adresse Vercel contient encore « demo ».
-6. **Mot de passe oublié** : pas encore de lien pour le réinitialiser. En attendant, Myfit peut envoyer un lien de réinitialisation depuis Supabase > Authentication > Users.
+6. **Mot de passe oublié** : le lien est sur les pages de connexion. Il reste les réglages Supabase ci-dessus (étape 5) pour que les e-mails arrivent chez les élèves.
