@@ -265,3 +265,24 @@
   .calc-3 { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .by { font-size: 13.5px; }
 }
+
+/* En-tête : deux boutons, libellés courts sur téléphone */
+.c-cta .short { display: none; }
+@media (max-width: 1100px) {
+  .c-links { display: none; }
+  .c-nav-in { justify-content: space-between; }
+}
+@media (max-width: 560px) {
+  .c-cta .long { display: none; }
+  .c-cta .short { display: inline; }
+  .c-nav-in { gap: 10px; }
+  .c-cta { gap: 6px; }
+  .c-cta .btn.sm { padding: 0 9px; font-size: 13px; }
+}
+@media (max-width: 385px) {
+  .c-cta .btn.sm { padding: 0 7px; font-size: 12px; }
+}
+@media (max-width: 350px) {
+  /* Le même bouton est juste en dessous, dans la page */
+  .c-cta .btn:not(.ghost) { display: none; }
+}
