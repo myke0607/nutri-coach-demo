@@ -233,7 +233,10 @@ export default function Landing() {
         <div className="wrap c-nav-in">
           <a href="#/" aria-label="Nutri-Sport, accueil"><Logo /></a>
           <nav className="c-links" aria-label="Principal"><a href="#etapes">Comment ça marche</a><a href="#recettes">Recettes</a><a href="#formules">Formules</a><a href="#questions">Questions</a></nav>
-          <div className="c-cta"><a className="btn sm" href="#/commencer">Je crée mon programme</a></div>
+          <div className="c-cta">
+            <a className="btn ghost sm" href="#/client"><span className="long">J’ai déjà un compte</span><span className="short">Mon compte</span></a>
+            <a className="btn sm" href="#/commencer"><span className="long">Je crée mon programme</span><span className="short">Je commence</span></a>
+          </div>
         </div>
       </header>
 
